@@ -6,6 +6,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Message;
+import android.os.Process;
 import android.os.RemoteException;
 import android.util.ArrayMap;
 import android.util.Slog;
@@ -17,7 +18,7 @@ import android.view.SurfaceControl;
 import java.io.PrintWriter;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.android.server.display.feature.DisplayManagerFlags;
+import com.android.server.display.utils.DebugTransactionDetails;
 import com.libremobileos.freeform.ILMOFreeformDisplayCallback;
 
 public class LMOFreeformDisplayAdapter extends DisplayAdapter {
@@ -41,10 +42,9 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
             Handler handler,
             DisplayDeviceRepository listener,
             LogicalDisplayMapper logicalDisplayMapper,
-            Handler uiHandler,
-            DisplayManagerFlags featureFlags
+            Handler uiHandler
     ) {
-        super(syncRoot, context, handler, listener, TAG, featureFlags);
+        super(syncRoot, context, handler, listener, TAG);
         mHandler = handler;
         mUiHandler = uiHandler;
         mLogicalDisplayMapper = logicalDisplayMapper;
@@ -70,7 +70,7 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
         synchronized (getSyncRoot()) {
             IBinder appToken = callback.asBinder();
             FreeformFlags flags = new FreeformFlags(secure, ownContentOnly, shouldShowSystemDecorations);
-	    IBinder displayToken = DisplayControl.createVirtualDisplay(name, flags.mSecure, false /* optimizeForPower */, UNIQUE_ID_PREFIX + name, refreshRate);
+	    IBinder displayToken = DisplayControl.createVirtualDisplay(name, flags.mSecure, false /* optimizeForPower */, UNIQUE_ID_PREFIX + name, Process.myUid(), true, refreshRate);
             FreeformDisplayDevice device = new FreeformDisplayDevice(displayToken, UNIQUE_ID_PREFIX + name, width, height, densityDpi,
                     refreshRate, presentationDeadlineNanos,
                     flags, surface, new Callback(callback, mHandler), callback.asBinder());
@@ -217,7 +217,8 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
 	}
 
 	@Override
-	public void configureDisplaySizeLocked(SurfaceControl.Transaction t) {
+	public void configureDisplaySizeLocked(SurfaceControl.Transaction t,
+	        DebugTransactionDetails debugTransactionDetails) {
     	    if ((mPendingChanges & PENDING_RESIZE) != 0) {
                 t.setDisplaySize(getDisplayTokenLocked(), mWidth, mHeight);
                 mPendingChanges &= ~PENDING_RESIZE;
