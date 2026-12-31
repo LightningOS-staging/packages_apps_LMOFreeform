@@ -1,16 +1,29 @@
+/*
+ * SPDX-FileCopyrightText: 2026 LightningOS
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.libremobileos.sidebar.service
 
 import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.os.Handler
 import android.os.UserHandle
+import android.view.DragEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
+import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.Modifier
@@ -22,6 +35,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.libremobileos.sidebar.R
 import com.libremobileos.sidebar.app.SidebarApplication
 import com.libremobileos.sidebar.bean.AppInfo
 import com.libremobileos.sidebar.ui.theme.SidebarTheme
@@ -79,6 +93,57 @@ class SidebarView(
         removeView()
     }
 
+    private fun dragApp(appInfo: AppInfo) {
+        val user = UserHandle.of(appInfo.userId)
+        val launch = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setComponent(ComponentName(appInfo.packageName, appInfo.activityName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pendingIntent = PendingIntent.getActivityAsUser(
+            context, 0, launch, PendingIntent.FLAG_IMMUTABLE, null, user
+        )
+        val data = ClipData(
+            ClipDescription(appInfo.label, arrayOf(ClipDescription.MIMETYPE_APPLICATION_ACTIVITY)),
+            ClipData.Item(
+                Intent()
+                    .putExtra(ClipDescription.EXTRA_PENDING_INTENT, pendingIntent)
+                    .putExtra(Intent.EXTRA_USER, user)
+            )
+        )
+        val icon = appInfo.icon.constantState?.newDrawable() ?: appInfo.icon
+        val size = (context.resources.displayMetrics.density * 56).roundToInt()
+        val shadow = object : View.DragShadowBuilder(composeView) {
+            override fun onProvideShadowMetrics(outShadowSize: Point, outShadowTouchPoint: Point) {
+                outShadowSize.set(size, size)
+                outShadowTouchPoint.set(size / 2, size / 2)
+            }
+
+            override fun onDrawShadow(canvas: Canvas) {
+                icon.setBounds(0, 0, size, size)
+                icon.draw(canvas)
+            }
+        }
+        if (composeView.startDragAndDrop(
+                data, shadow, null, View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_OPAQUE
+            )
+        ) {
+            composeView.animate().alpha(0f).setDuration(150).start()
+        }
+    }
+
+    private fun shareText(appInfo: AppInfo, text: CharSequence) {
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .setPackage(appInfo.packageName)
+            .putExtra(Intent.EXTRA_TEXT, text)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching {
+            context.startActivityAsUser(intent, UserHandle.of(appInfo.userId))
+        }.onFailure {
+            Toast.makeText(context, R.string.sidebar_drop_unsupported, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     fun showView() {
         if (isShowing) return
@@ -109,6 +174,11 @@ class SidebarView(
                 true
             }
             false
+        }
+
+        composeView.setOnDragListener { _, event ->
+            if (event.action == DragEvent.ACTION_DRAG_ENDED) removeView()
+            true
         }
 
         handler.post {
@@ -187,6 +257,8 @@ class SidebarView(
                     SidebarComposeView(
                         viewModel = viewModel,
                         launchApp = { launchAppInFreeform(it) },
+                        dragApp = { dragApp(it) },
+                        shareText = { app, text -> shareText(app, text) },
                         closeSidebar = { removeView() },
                         modifier = Modifier
                             .fillMaxHeight()

@@ -1,7 +1,15 @@
+/*
+ * SPDX-FileCopyrightText: 2026 LightningOS
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.libremobileos.sidebar.service
 
 import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +28,9 @@ import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -34,6 +45,8 @@ import com.libremobileos.sidebar.bean.AppInfo
 fun SidebarComposeView(
     viewModel: ServiceViewModel,
     launchApp: (AppInfo) -> Unit,
+    dragApp: (AppInfo) -> Unit,
+    shareText: (AppInfo, CharSequence) -> Unit,
     closeSidebar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -88,6 +101,8 @@ fun SidebarComposeView(
                         iconPadding = iconPadding,
                         viewModel = viewModel,
                         launchApp = launchApp,
+                        dragApp = dragApp,
+                        shareText = shareText,
                         closeSidebar = closeSidebar
                     )
                 }
@@ -112,6 +127,8 @@ fun SidebarComposeView(
                         iconPadding = iconPadding,
                         viewModel = viewModel,
                         launchApp = launchApp,
+                        dragApp = dragApp,
+                        shareText = shareText,
                         closeSidebar = closeSidebar
                     )
                 }
@@ -120,6 +137,7 @@ fun SidebarComposeView(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SidebarItemView(
     item: SidebarItem,
@@ -127,6 +145,8 @@ private fun SidebarItemView(
     iconPadding: Int,
     viewModel: ServiceViewModel,
     launchApp: (AppInfo) -> Unit,
+    dragApp: (AppInfo) -> Unit,
+    shareText: (AppInfo, CharSequence) -> Unit,
     closeSidebar: () -> Unit
 ) {
     Box(
@@ -147,14 +167,32 @@ private fun SidebarItemView(
                 )
             }
             is SidebarItem.App -> {
+                val dropTarget = remember(item.appInfo) {
+                    object : DragAndDropTarget {
+                        override fun onDrop(event: DragAndDropEvent): Boolean {
+                            val data = event.toAndroidDragEvent().clipData ?: return false
+                            val text = data.getItemAt(0).text ?: return false
+                            shareText(item.appInfo, text)
+                            return true
+                        }
+                    }
+                }
                 Image(
                     painter = rememberDrawablePainter(item.appInfo.icon),
                     contentDescription = item.appInfo.label,
                     modifier = Modifier
                         .size(iconSize.dp)
-                        .clickable {
-                            launchApp(item.appInfo)
-                        }
+                        .dragAndDropTarget(
+                            shouldStartDragAndDrop = {
+                                it.toAndroidDragEvent().clipDescription
+                                    ?.hasMimeType("text/*") == true
+                            },
+                            target = dropTarget
+                        )
+                        .combinedClickable(
+                            onClick = { launchApp(item.appInfo) },
+                            onLongClick = { dragApp(item.appInfo) }
+                        )
                 )
             }
             is SidebarItem.Settings -> {

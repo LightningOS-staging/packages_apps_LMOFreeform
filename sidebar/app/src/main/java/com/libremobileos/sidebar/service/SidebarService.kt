@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2026 LightningOS
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.libremobileos.sidebar.service
 
 import android.annotation.SuppressLint
@@ -16,6 +21,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.ServiceManager
 import android.os.UserHandle
+import android.view.DragEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
@@ -52,6 +58,11 @@ class SidebarService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             setOnTouchListener { _, event ->
                 gestureManager.onTouchEvent(event)
                 true
+            }
+            setOnDragListener { _, event ->
+                if (event.action == DragEvent.ACTION_DRAG_ENTERED) showSidebar()
+                event.action != DragEvent.ACTION_DRAG_STARTED ||
+                    event.clipDescription?.hasMimeType("text/*") == true
             }
         }
     }

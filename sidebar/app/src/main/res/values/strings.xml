@@ -1,3 +1,7 @@
+<!--
+     SPDX-FileCopyrightText: 2026 LightningOS
+     SPDX-License-Identifier: Apache-2.0
+-->
 <resources>
     <string name="app_name">Sidebar</string>
 
@@ -56,4 +60,22 @@
     <string name="sidebar_swipe_to_open_summary">Open the sidebar drawer when the slider is swiped horizontally</string>
     <string name="sidebar_hide_on_gamespace_title">Hide when GameSpace is active</string>
     <string name="sidebar_hide_on_gamespace_summary">Automatically hide the sidebar slider when a game is running with GameSpace</string>
+    <string name="sidebar_drop_unsupported">This app can\'t receive text</string>
+    <string name="tools_close_pin">Close pinned image</string>
+    <string name="tools_save">Save</string>
+    <string name="tools_saved">Saved to Screenshots</string>
+    <string name="tools_save_failed">Couldn\'t save</string>
+    <string name="tools_pin">Pin</string>
+    <string name="tools_pen">Pen</string>
+    <string name="tools_marker">Marker</string>
+    <string name="tools_undo">Undo</string>
+    <string name="tools_close">Close</string>
+    <string name="tools_quick_ball">Quick ball</string>
+    <string name="tools_screenshot">Screenshot</string>
+    <string name="tools_screen_pen">Screen pen</string>
+    <string name="tools_torch">Torch</string>
+    <string name="tools_home">Home</string>
+    <string name="tools_back">Back</string>
+    <string name="tools_lock">Lock</string>
+    <string name="tools_saver_off">Turn off Battery Saver</string>
 </resources>
